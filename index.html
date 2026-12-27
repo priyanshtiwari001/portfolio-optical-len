@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0b0d">
+  <title>Priyanshu Tiwari · Senior Full Stack Engineer</title>
+  <meta name="description" content="Senior full-stack engineer in Noida with 4+ years building React, Node.js and TypeScript applications for enterprise and healthcare.">
+  <meta name="author" content="Priyanshu Tiwari">
+  <meta property="og:title" content="Priyanshu Tiwari · Senior Full Stack Engineer">
+  <meta property="og:description" content="Explore healthcare and enterprise engineering, interactive projects and a live WebGL playground.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Priyanshu Tiwari, Senior Full Stack Engineer, with an optical lens revealing code">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Person","name":"Priyanshu Tiwari","jobTitle":"Senior Full Stack Engineer","sameAs":["https://www.linkedin.com/in/priyanshtiwari001/"],"knowsAbout":["TypeScript","React","Node.js","PostgreSQL","Electron"]}</script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0b0d'/%3E%3Ctext x='7' y='45' fill='%23ff5939' font-family='sans-serif' font-weight='bold' font-size='38'%3EPT%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none">
+    <defs>
+      <filter id="dock-refraction" x="-5%" y="-20%" width="110%" height="140%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency=".012 .035" numOctaves="1" seed="4" result="surface"/>
+        <feDisplacementMap in="SourceGraphic" in2="surface" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <div id="startup" role="status"><strong>PT</strong><div>Focusing…</div></div>
+
+  <header>
+    <div class="brand">
+      <button class="logo" type="button" data-go="0" aria-label="Home">PT</button>
+      <span>Senior Full Stack Engineer</span>
+    </div>
+    <div class="modes" role="group" aria-label="Portfolio mode">
+      <button id="immersive-mode" type="button" aria-pressed="true">Immersive</button>
+      <button id="recruiter-mode" type="button" aria-pressed="false">Recruiter</button>
+    </div>
+    <nav class="glass" aria-label="Sections">
+      <button type="button" data-go="0">Index</button>
+      <button type="button" data-go="1">Work</button>
+      <button type="button" data-go="2">About</button>
+      <button type="button" data-go="3">Contact</button>
+    </nav>
+    <div class="actions">
+      <a href="Priyanshu-Tiwari.pdf" target="_blank" rel="noopener noreferrer" data-resume-link>Résumé ↗</a>
+      <button id="quick" type="button">Quick view</button>
+      <button id="theme" class="glass" type="button" aria-label="Switch to light theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+          <g id="sun">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+          </g>
+          <path id="moon" d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <canvas id="poster" aria-hidden="true"></canvas>
+
+    <section id="index">
+      <h1>Priyanshu Tiwari</h1>
+      <div id="intro">
+        <strong>Senior Full Stack Engineer</strong>
+        <p>4+ years building healthcare and enterprise software with React, TypeScript and Node.js.</p>
+        <div class="links">
+          <button class="primary" type="button" data-go="1">Explore work ↓</button>
+          <a href="Priyanshu-Tiwari.pdf" download>Résumé ↓</a>
+          <button type="button" data-lab>Behind the Glass ↗</button>
+        </div>
+      </div>
+      <button id="lens" type="button" aria-label="Drag lens to magnify the lettering or press to see projects"><span>↔</span></button>
+    </section>
+
+    <section inert id="work">
+      <div>
+        <small id="count"></small>
+        <h2 id="project"></h2>
+        <p id="subtitle" aria-live="polite"></p>
+        <button class="glass cta" id="details" type="button">Try live demo ↗</button>
+      </div>
+      <small id="gesture">Drag to rotate · Hold to inspect</small>
+      <button id="bubble" type="button" aria-describedby="gesture" aria-label="Open project details"></button>
+    </section>
+
+    <section inert id="about">
+      <div>
+        <small>ABOUT ME &nbsp; / &nbsp; NOIDA, INDIA</small>
+        <h2>Full stack <br>engineer<span>.</span></h2>
+        <p>I build software that connects people to devices and data, from biometric kiosks to enterprise dashboards.</p>
+        <a class="glass cta" href="Priyanshu-Tiwari.pdf" target="_blank" rel="noopener noreferrer">Résumé ↗</a>
+      </div>
+      <div class="skills" aria-label="Explore skills"></div>
+      <div class="timeline">
+        <small>EXPERIENCE &nbsp; / &nbsp; 02 ROLES</small>
+        <div class="rail">
+          <button type="button"><small>DEC 2025 — PRESENT</small><h3>WellWiz Innovation</h3>Senior Software Engineer · View role ↗</button>
+          <button type="button"><small>AUG 2022 — NOV 2025</small><h3>HCLTech</h3>Software Engineer · View role ↗</button>
+          <i></i>
+        </div>
+      </div>
+    </section>
+
+    <section inert id="contact">
+      <div>
+        <small>CONTACT &nbsp; / &nbsp; NOIDA, INDIA</small>
+        <h2><a aria-label="Let’s talk by email" href="mailto:contact.priyanshutiwari@gmail.com">Let’s talk.</a></h2>
+        <a href="mailto:contact.priyanshutiwari@gmail.com">contact.priyanshutiwari@gmail.com ↗</a><br>
+        <button id="copy" class="glass cta" type="button">Copy email</button>
+        <a class="glass cta" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/in/priyanshtiwari001/">LinkedIn ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div id="meter">
+      <output>01 / 04</output>
+      <button hidden class="glass" id="tilt" type="button" aria-pressed="false" aria-label="Use phone tilt for lens movement">Tilt</button>
+      <button class="glass" id="motion" type="button" aria-label="Pause lens">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path/></svg>
+      </button>
+    </div>
+    <button id="next" type="button">Scroll to shift ↓</button>
+    <div id="arrows" hidden>
+      <button class="glass" type="button" aria-label="Previous project">←</button>
+      <button class="glass" type="button" aria-label="Next project">→</button>
+    </div>
+  </footer>
+
+  <dialog id="case" aria-labelledby="title">
+    <button class="glass dialog-close" type="button" aria-label="Close">×</button>
+    <div class="display"></div>
+    <div>
+      <small>INTERACTIVE DEMO</small>
+      <h2 id="title"></h2>
+      <article></article>
+      <div id="architecture"></div>
+    </div>
+  </dialog>
+
+  <dialog id="overview" aria-labelledby="overview-title">
+    <button class="glass dialog-close close-overview" type="button" aria-label="Close quick view">×</button>
+    <small>PORTFOLIO OVERVIEW</small>
+    <h2 id="overview-title">Quick view<span>.</span></h2>
+    <p>Priyanshu Tiwari · Senior Full Stack Engineer</p>
+    <button class="glass cta" id="sound" type="button" aria-pressed="false">Sound off</button>
+    <button class="glass cta" id="open-commands" type="button">Commands &nbsp; ⌘ / Ctrl K</button>
+    <button class="glass cta" type="button" data-lab>Behind the Glass ↗</button>
+    <div id="quick-projects"></div>
+    <details class="personal">
+      <summary>Personal projects</summary>
+      <div></div>
+    </details>
+    <div class="quick-links">
+      <a class="glass" href="Priyanshu-Tiwari.pdf" target="_blank" rel="noopener noreferrer">Résumé ↗</a>
+      <a class="glass" href="mailto:contact.priyanshutiwari@gmail.com">Email ↗</a>
+    </div>
+  </dialog>
+
+  <dialog id="commands" aria-label="Command palette">
+    <button class="glass dialog-close close" type="button" aria-label="Close commands">×</button>
+    <label for="search">COMMANDS</label>
+    <input id="search" placeholder="Search the portfolio…" autocomplete="off">
+    <div id="results"></div>
+  </dialog>
+
+  <div id="recruiter" role="main" aria-label="Recruiter profile" hidden>
+    <div class="summary" id="r-index">
+      <small>NOIDA, INDIA &nbsp; / &nbsp; OPEN TO REMOTE WORK &amp; RELOCATION</small>
+      <h1>Priyanshu Tiwari<span>.</span></h1>
+      <h2>Senior Full Stack Engineer</h2>
+      <p>4+ years building enterprise and healthcare software with React, TypeScript and Node.js. I connect biometric devices to reporting systems and help teams modernize large web applications.</p>
+      <div class="links">
+        <a class="primary" href="Priyanshu-Tiwari.pdf" download>Download résumé ↓</a>
+        <a href="mailto:contact.priyanshutiwari@gmail.com">Email me ↗</a>
+        <a href="https://www.linkedin.com/in/priyanshtiwari001/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+      </div>
+    </div>
+    <div class="jump">
+      <button type="button" data-jump="r-about">Experience ↓</button>
+      <button type="button" data-jump="r-work">Projects ↓</button>
+      <button type="button" data-jump="r-skills">Skills ↓</button>
+      <button type="button" data-jump="r-contact">Contact ↓</button>
+    </div>
+    <div class="numbers">
+      <div><b>10+</b> modules migrated</div>
+      <div><b>30+</b> shared components</div>
+      <div><b>3</b> teams supported</div>
+    </div>
+    <div class="row" id="r-about"><h2>Experience</h2><div id="jobs"></div></div>
+    <div class="row" id="r-work"><h2>Selected work</h2><div><div id="demos"></div><div class="personal"></div></div></div>
+    <div class="row" id="r-skills"><h2>Skills</h2><div id="stack"></div></div>
+    <div class="row">
+      <h2>Education</h2>
+      <div>
+        <b>MCA · Kurukshetra University</b>
+        <p>2025–2027 · In progress</p>
+        <b>BCA · Amity University</b>
+        <p>2022–2025</p>
+        <b>Microsoft Certified Azure Fundamentals</b>
+        <p>AZ-900 · October 2025</p>
+      </div>
+    </div>
+    <div class="row" id="r-contact">
+      <h2>Contact</h2>
+      <div class="links">
+        <a href="mailto:contact.priyanshutiwari@gmail.com">contact.priyanshutiwari@gmail.com ↗</a>
+        <a href="https://www.linkedin.com/in/priyanshtiwari001/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+        <span id="github"></span>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="job" aria-label="Experience details">
+    <button class="glass dialog-close" type="button" aria-label="Close experience">×</button>
+    <div></div>
+  </dialog>
+
+  <dialog id="lab" aria-labelledby="lab-title">
+    <button class="glass dialog-close" type="button" aria-label="Close playground">×</button>
+    <small>PORTFOLIO ENGINEERING</small>
+    <h2 id="lab-title">Behind the Glass</h2>
+    <canvas id="sample" aria-label="Live optical shader preview"></canvas>
+    <output id="fps"></output>
+    <div id="controls">
+      <label>Refraction<input type="range" min="0" max="1.7" step=".05" value="1"></label>
+      <label>Reflections<input type="range" min="0" max="1.6" step=".05" value="1"></label>
+      <label>Surface tension<input type="range" min="0" max="1" step=".05" value=".5"></label>
+      <label>Damping<input type="range" min="2" max="24" step="1" value="10"></label>
+      <label>Wireframe<input type="checkbox"></label>
+      <button id="reset-lab" type="button">Reset controls</button>
+    </div>
+    <details>
+      <summary>Architecture &amp; source</summary>
+      <p>Canvas draws the lettering and project illustrations. A WebGL fragment shader bends those textures through the lens. Spring motion follows the scroll position, and sustained slow frames reduce the rendering resolution.</p>
+      <pre></pre>
+    </details>
+  </dialog>
+
+  <output id="stats"></output>
+</body>
+</html>
