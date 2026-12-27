@@ -1,0 +1,47 @@
+name: Test and Deploy Portfolio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test-and-stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run unit tests
+        run: node --test tests/portfolio.test.cjs
+      - name: Smoke-test standalone build
+        run: node build.cjs --out /tmp/Portfolio.html
+      - name: Stage public files only
+        run: |
+          mkdir -p _site
+          cp index.html style.css preview.jpg Priyanshu-Tiwari.pdf \
+            Anton.ttf Geist.woff2 OFL.txt Geist-LICENSE.txt _site/
+          cp -r src _site/src
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: test-and-stage
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
