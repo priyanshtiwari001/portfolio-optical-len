@@ -64,8 +64,28 @@ test('data module exports valid single-source portfolio structures', async () =>
   }
   for (const project of projects) {
     assert.ok(project.id && project.name && project.subtitle && project.stack);
+    assert.ok(project.evidence);
     assert.ok(Array.isArray(project.pipeline) && project.pipeline.length > 0);
   }
+});
+
+test('project copy remains readable between native scroll stops', async () => {
+  const { projectCopyOpacity } = await loadModule('src/scroll.js');
+  assert.equal(projectCopyOpacity(0.39, 0), 0);
+  assert.equal(projectCopyOpacity(1, 0), 1);
+  assert.equal(projectCopyOpacity(3.62, 2), 0);
+  for (let progress = 0.85; progress <= 3.15; progress += 0.01) {
+    const index = Math.round(Math.max(0, Math.min(2, progress - 1)));
+    assert.ok(projectCopyOpacity(progress, index) >= 0.82);
+  }
+});
+
+test('scroll following responds faster to larger crossings', async () => {
+  const { scrollFollowRate } = await loadModule('src/scroll.js');
+  assert.equal(scrollFollowRate(0, true), 22);
+  assert.equal(scrollFollowRate(0, false), 19);
+  assert.ok(scrollFollowRate(0.2, true) > scrollFollowRate(0.05, true));
+  assert.equal(scrollFollowRate(-1, true), 32);
 });
 
 test('demos module generates district GeoJSON, projects points, and analyzes source', async () => {

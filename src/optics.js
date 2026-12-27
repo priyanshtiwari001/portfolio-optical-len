@@ -411,7 +411,7 @@ export function createPoster(canvas, options = {}) {
     }
 
     const width = settings ? canvas.clientWidth : innerWidth;
-    const heightCSS = settings ? canvas.clientHeight : innerHeight;
+    const heightCSS = settings ? canvas.clientHeight : (runtime.viewportHeight ?? innerHeight);
     if (width <= 0 || heightCSS <= 0) return;
 
     const d = Math.min(devicePixelRatio, width < 700 ? 1.65 : 2, MAX_TEXTURE_DIM / Math.max(width, heightCSS)) * quality;

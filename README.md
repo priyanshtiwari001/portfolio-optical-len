@@ -18,6 +18,7 @@ Run `node --test tests/portfolio.test.cjs` to execute the dependency-free unit t
 - `src/dom.js` — URL validation, HTML escaping and safe DOM helper functions.
 - `src/demos.js` — Atlas City, Signal Lab and Orbit Studio interactive demos plus pure testable helpers.
 - `src/optics.js` — WebGL GLSL shader renderer, procedural project atlas and Canvas 2D fallback.
+- `src/scroll.js` — scroll-follow tuning and readable project transitions.
 - `src/app.js` — main application controller, scroll choreography, gestures, dialogs, theme transitions and Behind the Glass playground.
 - `build.cjs` — zero-dependency standalone single-file bundler.
 - `tests/portfolio.test.cjs` — Node built-in test suite.

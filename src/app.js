@@ -2,6 +2,7 @@ import { contact, jobs, links, personalProjects, projects, technologies } from '
 import { createElement, createExperienceFragment, createExternalLink } from './dom.js';
 import { mountDemo } from './demos.js';
 import { createPoster } from './optics.js';
+import { projectCopyOpacity, scrollFollowRate } from './scroll.js';
 
 // Scroll-timeline constants (0..7 scroll stops across Index, Work, About, Contact).
 const SCROLL_STOPS = {
@@ -29,7 +30,18 @@ const bezier = (a, b, c, d, t) => {
   const v = 1 - t;
   return v * v * v * a + 3 * v * v * t * b + 3 * v * t * t * c + t * t * t * d;
 };
-const isMobileViewport = () => innerWidth <= innerHeight;
+// Desktop-site browsers can expose a wide CSS viewport on a small touchscreen.
+const touchDevice = navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) <= 1100;
+document.documentElement.classList.toggle('touch-device', touchDevice);
+let stableViewportHeight = document.querySelector('section').offsetHeight;
+function updateDesktopSiteScale() {
+  const ratio = touchDevice ? Math.max(1, Math.min(2.8, innerWidth / Math.min(screen.width, screen.height))) : 1;
+  document.documentElement.classList.toggle('desktop-site-touch', ratio > 1.35);
+  document.documentElement.style.setProperty('--touch-scale', String(ratio));
+}
+updateDesktopSiteScale();
+const isMobileViewport = () => touchDevice || innerWidth <= innerHeight;
+const viewportHeight = () => touchDevice ? stableViewportHeight : innerHeight;
 
 // Cached DOM references.
 const body = document.body;
@@ -75,7 +87,7 @@ const gestureHint = $('#gesture');
 const copyButton = $('#copy');
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const mobileDockQuery = matchMedia('(max-aspect-ratio:1/1), (pointer:coarse) and (max-width:1000px)');
+const mobileDockQuery = matchMedia('(max-aspect-ratio:1/1), (pointer:coarse)');
 
 // Application state.
 let projectIndex = 0;
@@ -89,6 +101,8 @@ let posterRenderer = null;
 let labRenderer = null;
 let labFrameId = 0;
 let animationId = 0;
+let idleFrameTimer = 0;
+let idleFrame = false;
 let readingMode = false;
 let savedImmersiveScroll = 0;
 let cleanupDemo = null;
@@ -98,7 +112,8 @@ let textBounds = null;
 let orbitTime = 0;
 let lastOrbitTime = 0;
 let floatTime = 0;
-let adaptiveQuality = 1;
+const maximumQuality = touchDevice ? 0.825 : 1;
+let adaptiveQuality = maximumQuality;
 let slowSeconds = 0;
 let fastSeconds = 0;
 let lensX = 0.7;
@@ -156,6 +171,10 @@ function isAnyDialogOpen() {
 }
 
 function wakeLoop() {
+  if (idleFrameTimer) {
+    clearTimeout(idleFrameTimer);
+    idleFrameTimer = 0;
+  }
   if (readingMode || document.hidden || isAnyDialogOpen() || animationId) return;
   // Reset baseline so the first resumed rAF tick uses a safe step instead of
   // clamping dt to 0 when rAF's timestamp precedes performance.now().
@@ -256,6 +275,7 @@ function hydrateContent() {
         createElement('small', { textContent: `0${i + 1} / INTERACTIVE DEMO` }),
         createElement('h3', { textContent: item.name }),
         createElement('p', { textContent: item.summary }),
+        createElement('p', { className: 'demo-evidence', textContent: `Try it: ${item.evidence}` }),
         createElement('b', { textContent: item.stack }),
         createElement(
           'div',
@@ -1107,7 +1127,7 @@ function adaptQuality(dt) {
   slowSeconds = dt > 0.024 ? slowSeconds + dt : Math.max(0, slowSeconds - 2 * dt);
   fastSeconds = dt < 0.018 ? fastSeconds + dt : Math.max(0, fastSeconds - 4 * dt);
   if (slowSeconds > 1.1 || fastSeconds > 6) {
-    adaptiveQuality = Math.min(1, Math.max(0.65, adaptiveQuality + (slowSeconds > 1.1 ? -0.175 : 0.175)));
+    adaptiveQuality = Math.min(maximumQuality, Math.max(0.65, adaptiveQuality + (slowSeconds > 1.1 ? -0.175 : 0.175)));
     slowSeconds = 0;
     fastSeconds = 0;
   }
@@ -1233,9 +1253,10 @@ soundButton.addEventListener('click', async () => {
 // Layout measurement mirrors .rail geometry (left: 4%, top: 23%, travel: 54%, width: 8%).
 function measureLayout() {
   const rect = (node) => node.getBoundingClientRect();
+  const height = viewportHeight();
   const center = (node) => {
     const box = rect(node);
-    return [(box.x + box.width / 2) / innerWidth, (box.y + box.height / 2) / innerHeight, box.width, box.height];
+    return [(box.x + box.width / 2) / innerWidth, (box.y + box.height / 2) / height, box.width, box.height];
   };
   const orbit = center($('.orbit'));
   const rail = rect($('.rail'));
@@ -1246,7 +1267,7 @@ function measureLayout() {
   const top = rect(header).bottom;
 
   layout = {
-    step: Math.max(1, ($('main').offsetHeight - innerHeight) / SCROLL_STOPS.max),
+    step: Math.max(1, ($('main').offsetHeight - height) / SCROLL_STOPS.max),
     orbit,
     contact: contactCenter,
     workHeight,
@@ -1255,8 +1276,8 @@ function measureLayout() {
     contactWidth: target.offsetWidth,
     contactHeight: target.offsetHeight,
     railX: (rail.x + rail.width * 0.04) / innerWidth,
-    railTop: (rail.y + rail.height * 0.23) / innerHeight,
-    railTravel: (rail.height * 0.54) / innerHeight,
+    railTop: (rail.y + rail.height * 0.23) / height,
+    railTravel: (rail.height * 0.54) / height,
     railR: rail.width * 0.04,
     painted: false,
   };
@@ -1322,12 +1343,12 @@ function magnifyText(cx, cy, r, amount, strainU = 0, strainV = 0, strainK = 1) {
   textCopy.style.transform = `translate3d(${cx + (x - cx) * scale}px,${cy + (y - cy) * scale}px,0) scale(${scale})`;
 }
 
-function paint(ms) {
+function paint(ms, throttled = false) {
   const dt = lastFrameMs > 0 ? Math.max(0, Math.min(0.12, (ms - lastFrameMs) / 1000)) : 1 / 60;
   lastFrameMs = ms;
   if (readingMode || isAnyDialogOpen()) return false;
 
-  const h = innerHeight;
+  const h = viewportHeight();
   if (!layout) measureLayout();
   updateInertia(dt);
 
@@ -1336,7 +1357,7 @@ function paint(ms) {
   const previous = scrollProgress;
 
   // Exact critically damped spring. Native touch and wheel momentum stay intact.
-  const omega = isMobileViewport() ? 22 : 19;
+  const omega = scrollFollowRate(target - scrollProgress, isMobileViewport());
   const decay = Math.exp(-omega * dt);
   const error = scrollProgress - target;
   const impulse = scrollVelocity + omega * error;
@@ -1355,7 +1376,7 @@ function paint(ms) {
     return false;
   }
 
-  adaptQuality(dt);
+  if (!throttled) adaptQuality(dt);
   dirty = false;
 
   const stop = Math.round(scrollProgress);
@@ -1386,7 +1407,7 @@ function paint(ms) {
 
   const w = innerWidth;
   const baseRadius = Math.min(w * 0.218, h * (h < 510 ? 0.17 : 0.203));
-  const mobile = w <= h;
+  const mobile = isMobileViewport() && w <= h;
   // Reserved breakpoint flag preserved from original layout calculation.
   const compact = mobile && h <= 720;
   void compact;
@@ -1482,7 +1503,7 @@ function paint(ms) {
       [parallaxX, parallaxY, speed, 1 - exit],
       adaptiveQuality,
       sceneGeometry,
-      { time: floatTime, lookX, inspect: body.classList.contains('inspect') },
+      { time: floatTime, lookX, viewportHeight: h, inspect: body.classList.contains('inspect') },
     );
 
     const transform = `translate3d(${cx * w}px,${cy * h}px,0) translate(-50%,-50%) `;
@@ -1538,13 +1559,13 @@ function paint(ms) {
   workSection.classList.toggle('right', activeProject === 1);
 
   const delta = scrollProgress - 1 - activeProject;
-  const alpha = 1 - ease((Math.abs(delta) - 0.13) / 0.36);
+  const alpha = projectCopyOpacity(scrollProgress, activeProject);
   workCopy.style.opacity = String(alpha);
   workCopy.style.top = mobile ? `${workMid * h + size + gap + workHeight / 2}px` : '50%';
   gestureHint.style.opacity = String(alpha * 0.72);
   gestureHint.style.top = `${mobile ? workMid * h + size + gap + workHeight + 9 : workMid * h + size + 17}px`;
   gestureHint.style.left = `${mobile ? 50 : activeProject === 1 ? 27.8 : 72.2}%`;
-  workCopy.style.filter = reducedMotion.matches ? 'none' : `blur(${(1 - alpha) * 5}px)`;
+  workCopy.style.filter = 'none';
 
   for (const [i, glyph] of [...projectHeading.children].entries()) {
     glyph.style.transform = `translateY(${(1 - alpha) * Math.sin(i * 0.68) * 22}px)`;
@@ -1558,7 +1579,7 @@ function paint(ms) {
 document.addEventListener('scrollend', () => {
   clearTimeout(settleTimer);
   const at = scrollY / chapterHeight();
-  if (readingMode || dockSliding || bubbleGrip || at < 0.38 || at > 6.8 || Math.abs(at - Math.round(at)) < 0.23 || reducedMotion.matches) {
+  if (touchDevice || readingMode || dockSliding || bubbleGrip || at < 0.38 || at > 6.8 || Math.abs(at - Math.round(at)) < 0.23 || reducedMotion.matches) {
     return;
   }
   settleTimer = setTimeout(() => {
@@ -1571,13 +1592,37 @@ document.addEventListener('scrollend', () => {
 function frame(ms) {
   animationId = 0;
   if (document.hidden || readingMode) return;
-  const shouldContinue = paint(ms);
+  const shouldContinue = paint(ms, idleFrame);
+  idleFrame = false;
   if (shouldContinue && !readingMode && !document.hidden && !isAnyDialogOpen()) {
-    animationId = requestAnimationFrame(frame);
+    const settled = layout && Math.abs(scrollY / layout.step - scrollProgress) < 0.00016;
+    if (touchDevice && settled && !dirty && !lensDrag && !bubbleGrip && !examining) {
+      // Keep ambient glass moving at a lower rate on touch devices. Any input
+      // cancels this timer through wakeLoop, restoring full-rate interaction.
+      idleFrameTimer = setTimeout(() => {
+        idleFrameTimer = 0;
+        idleFrame = true;
+        animationId = requestAnimationFrame(frame);
+      }, 16);
+    } else {
+      animationId = requestAnimationFrame(frame);
+    }
   }
 }
 
+let lastLayoutWidth = innerWidth;
+let lastLayoutHeight = viewportHeight();
 addEventListener('resize', () => {
+  updateDesktopSiteScale();
+  if (touchDevice && !readingMode) stableViewportHeight = document.querySelector('section').offsetHeight || stableViewportHeight;
+  const height = viewportHeight();
+  // Mobile browser chrome changes the visual viewport while scrolling.
+  if (touchDevice && innerWidth === lastLayoutWidth && Math.abs(height - lastLayoutHeight) < 2) {
+    wakeLoop();
+    return;
+  }
+  lastLayoutWidth = innerWidth;
+  lastLayoutHeight = height;
   layout = null;
   textBounds = null;
   dirty = true;
@@ -1604,6 +1649,13 @@ for (const eventName of ['pointerenter', 'pointerleave', 'focusin', 'focusout'])
 }
 
 // Recruiter view bindings.
+function syncReadingHeaderHeight() {
+  if (readingMode) {
+    document.documentElement.style.setProperty('--reading-header-height', `${header.offsetHeight}px`);
+  }
+}
+if ('ResizeObserver' in window) new ResizeObserver(syncReadingHeaderHeight).observe(header);
+
 document.querySelectorAll('[data-jump]').forEach((button) => {
   button.addEventListener('click', () => {
     document
@@ -1624,10 +1676,15 @@ function setReadingMode(value, updateHash = true) {
   if (value) savedImmersiveScroll = scrollY;
   readingMode = value;
   cancelAnimationFrame(animationId);
+  clearTimeout(idleFrameTimer);
+  idleFrameTimer = 0;
+  idleFrame = false;
   animationId = 0;
 
   body.classList.toggle('reading', readingMode);
   recruiterView.hidden = !readingMode;
+  if (readingMode) syncReadingHeaderHeight();
+  else if (touchDevice) stableViewportHeight = document.querySelector('section').offsetHeight || stableViewportHeight;
   $('#immersive-mode').setAttribute('aria-pressed', String(!readingMode));
   $('#recruiter-mode').setAttribute('aria-pressed', String(readingMode));
   if (updateHash) {
