@@ -118,7 +118,44 @@ export function createPoster(canvas, options = {}) {
     float peak(float d,float width){return exp(-abs(d)*width);}
     vec3 backdrop(vec2 uv,vec3 bg,float show){
       vec3 type=texture2D(poster,uv).rgb;
-      return mix(type,mix(bg,type,.044*motion.w),show);
+      return mix(type,mix(bg,type,.012*motion.w),show);
+    }
+    vec3 palette(float n) {
+      return mix(mix(vec3(.64,.55,1.),vec3(1.,.42,.22),min(n,1.)),vec3(.28,.75,1.),max(n-1.,0.));
+    }
+    // Intersect the view ray with each tilted exhibit in camera space.
+    // The focal plane is occupied by the refracting lens.
+    vec3 exhibit(vec3 color,vec2 view,float index,float page,float amount){
+      float dz=index-page;
+      float dist=abs(dz);
+      if(dist<.12 || dist>1.97) return color;
+      float portrait=step(size.x,size.y);
+      float side=mix(cos(page*3.141593),sign(dz),portrait);
+      float z=1.+dist*.95;
+      vec2 origin=vec2(side*mix(1.65,2.04,portrait)*dist,
+                       -dz*mix(1.23,1.27,portrait));
+      origin+=motion.xy*.12*dist;
+      float yaw=-side*.41;
+      vec3 axis=vec3(cos(yaw),0.,sin(yaw));
+      vec3 normal=vec3(-axis.z,0.,axis.x);
+      vec3 dir=vec3(view*.39,1.);
+      vec3 anchor=vec3(origin*.39,z);
+      float hit=dot(anchor,normal)/max(.08,dot(dir,normal));
+      vec3 local=(dir*hit-anchor)/.39;
+      vec2 st=vec2(dot(local,axis),local.y);
+      st.y+=.085*side*st.x;
+      vec2 corner=abs(st)-vec2(.77,.62);
+      float edge=length(max(corner,0.))+min(max(corner.x,corner.y),0.)-.12;
+      if(edge>.03) return color;
+      float alpha=amount*smoothstep(.12,.63,dist)*(1.-smoothstep(1.04,1.97,dist));
+      float stroke=1.-smoothstep(.004,.018,abs(edge));
+      vec3 hue=palette(index);
+      vec4 image=sampleArt(st*1.09,index);
+      vec3 panel=mix(vec3(.065,.064,.094),vec3(.99,.978,.96),paper);
+      panel=mix(panel,hue,.09+.06*st.y);
+      panel=mix(panel,image.rgb,image.a);
+      panel=mix(panel,hue,stroke*.7);
+      return mix(color,panel,alpha*(1.-smoothstep(-.009,.009,edge))*.78);
     }
     void main(){
       vec2 uv=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/size;
@@ -141,18 +178,41 @@ export function createPoster(canvas, options = {}) {
         q=field.xy/max(.001,length(field.xy))*max(0.,field.z+1.);
         r=max(.0,1.+field.z);
       }
-      float shape=scene.w*.88+.35*sin(scene.x*3.14159);
+      float shape=scene.w*.28+.26*sin(scene.x*3.14159);
       float box=length(max(abs(q)-vec2(.56,.42),0.))+.44;
       r=mix(r,box,shape);
       r+=.022*scene.w*sin(atan(q.y,q.x)*3.+scene.y*6.)*r;
       r+=motion.z*.018*sin(3.*atan(q.y,q.x)+flow.z*3.)*r;
       float show=scene.x,page=scene.y,spin=scene.z,swap=scene.w;
       vec3 bg=mix(vec3(.043,.043,.051),vec3(.965,.937,.898),paper);
-      vec3 tint=mix(mix(vec3(.64,.55,1.),vec3(1.,.42,.22),min(page,1.)),vec3(.28,.75,1.),max(page-1.,0.));
+      vec3 tint=palette(page);
+      float gallery=show*motion.w;
       vec2 light=vec2(-.46,-.72)+motion.xy*.16+(center-.5)*.37;
       vec2 ray=delta/(1.+2.25*travel*(1.-show));
       vec2 parallax=vec2(.025*sin(page*3.14159),.018*cos(page*3.14159))*show;
       vec3 c=backdrop(center+ray+parallax,bg,show);
+      if(gallery>.001){
+        // Light sweeps across the backdrop as the camera passes each frame.
+        vec2 view=delta*size/radius;
+        float bank=flow.x*.135;
+        view=mat2(cos(bank),sin(bank),-sin(bank),cos(bank))*view;
+        vec2 pool=view+vec2(.3,.6)+motion.xy*.12;
+        vec3 glow=mix(tint, tint-vec3(1.),paper);
+        c+=glow*gallery*(.12+.10*swap)/(1.+dot(pool,pool)*.36);
+        if(r>.98){
+          for(int j=0;j<3;j++){
+            c=exhibit(c,view,float(j),page,gallery*smoothstep(.095,.18,min(uv.y,1.-uv.y)));
+          }
+        }
+      }
+      // Lift code from the hero into the first exhibit as the camera approaches.
+      if(travel>.01 && travel<.99 && r>1.){
+        float release=sin(3.14159*travel);
+        vec2 st=fract((delta*size/(1.+travel*.7)+size*.5)/vec2(990.,620.)+vec2(.0,travel*.32));
+        vec3 glyph=texture2D(code,st).rgb;
+        float mask=smoothstep(.24,.7,max(glyph.g,glyph.b))*exp(-2.*abs(r-1.));
+        c=mix(c,mix(tint,vec3(.22,.14,.5),paper),mask*release*.76);
+      }
       vec2 lamp=uv-center;
       c+=tint*(.064-.038*paper)*show*exp(-dot(lamp,lamp)*5.);
       c+=vec3(.10,.115,.16)*show*.26*exp(-abs(lamp.x+lamp.y*.45)*7.);
@@ -194,20 +254,24 @@ export function createPoster(canvas, options = {}) {
           // Refract a separate image plane behind the glass surface.
           float angle=spin+swap*.48*depth;
           vec2 p=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(q-motion.xy*.082*depth);
-          p*=(.89+.46*rim+.25*swap)/(1.+.52*finale.z);
+          p*=(.89+.46*rim)/(1.+.52*finale.z+.28*swap);
           p.x*=1.+.24*swap;
           p.y+=.13*swap*p.x;
           float i=floor(page),next=min(i+1.,2.);
           float blend=smoothstep(.29,.71,fract(page)+swap*(p.x*.36+p.y*.16));
           vec2 offset=p*(spread+.013*swap);
-          vec4 artA=sampleArt(p+offset,i);
-          vec4 artB=sampleArt(p-offset,next);
+          // The outgoing layer passes close to the eye while the next
+          // approaches from depth. Both land at unit scale at each stop.
+          vec2 nearPlane=(p+offset)*(1.-.42*swap)+vec2(flow.x*.31,swap*.12);
+          vec2 farPlane=(p-offset)*(1.+.58*swap)-vec2(flow.x*.53,swap*.18);
+          vec4 artA=sampleArt(nearPlane,i);
+          vec4 artB=sampleArt(farPlane,next);
           vec4 ink=mix(artA,artB,blend);
           if(motion.z>.08){
             vec2 smear=flow.xy*.035*motion.z;
-            ink=mix(ink,mix(sampleArt(p-smear,i),sampleArt(p+smear,next),blend),.25*motion.z);
+            ink=mix(ink,mix(sampleArt(nearPlane-smear,i),sampleArt(farPlane+smear,next),blend),.25*motion.z);
           }
-          float shadow=mix(sampleArt(p+light*.095,i).a,sampleArt(p+light*.095,next).a,blend);
+          float shadow=mix(sampleArt(nearPlane+light*.095,i).a,sampleArt(farPlane+light*.095,next).a,blend);
           glass*=1.-.26*shadow*show*motion.w;
           glass=mix(glass,ink.rgb,ink.a*show*motion.w*(1.-.22*swap));
         }
@@ -217,6 +281,7 @@ export function createPoster(canvas, options = {}) {
         float opposite=max(0.,dot(normal,vec3(-key.xy,key.z)));
         float arc=dot(q,normalize(light));
         float band=arc*arc;
+        glass+=vec3(.72,.87,1.)*peak(r-.923,61.)*peak(arc-.53-.18*motion.x,7.)*(.18+.21*motion.z);
         float secondary=peak(r-.81-.07*motion.z,34.);
         glass+=tint*.24*secondary*max(0.,-arc);
         glass*=1.-.31*peak(r-.94,37.)-.16*paper*rim;
@@ -398,8 +463,8 @@ export function createPoster(canvas, options = {}) {
     const frame = Math.floor(floatTime * (quality < 0.9 ? 20 : 30)) + activeGeo[7];
     if (state[0] > 0 && interaction[3] > 0 && previousFrame !== frame && !contextLost) {
       previousFrame = frame;
-      const startTile = Math.max(0, Math.floor(state[1]));
-      const endTile = Math.min(ATLAS_TILE_COUNT - 1, Math.ceil(state[1]));
+      const startTile = quality < .9 ? Math.round(state[1]) : Math.max(0, Math.floor(state[1]));
+      const endTile = quality < .9 ? startTile : Math.min(ATLAS_TILE_COUNT - 1, Math.ceil(state[1]));
       for (let i = startTile; i <= endTile; i++) {
         const tile = art.refresh(i, floatTime + activeGeo[7] * (i === 0 ? 5.88 : 1), { lookX, inspect });
         if (gl) {

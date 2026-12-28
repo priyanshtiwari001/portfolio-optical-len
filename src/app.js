@@ -1,17 +1,18 @@
-import { contact, jobs, links, personalProjects, projects, technologies } from './data.js';
+import { scenes, storyPose, makeStoryArt, skillIcon } from './story.js';
+import { contact, jobs, links, personalProjects, projects, studies, technologies } from './data.js';
 import { createElement, createExperienceFragment, createExternalLink } from './dom.js';
 import { mountDemo } from './demos.js';
 import { createPoster } from './optics.js';
-import { projectCopyOpacity, scrollFollowRate } from './scroll.js';
+import { cameraFlight, projectCopyOpacity, scrollFollowRate, wheelStepper } from './scroll.js';
 
-// Scroll-timeline constants (0..7 scroll stops across Index, Work, About, Contact).
+// Scroll-timeline constants (Scroll stops across Index, Work, About, Contact).
 const SCROLL_STOPS = {
   index: 0,
   workStart: 1,
   about: 4,
-  experience: 5,
-  contact: 7,
-  max: 7,
+  experience: 10,
+  contact: 4 + scenes.length,
+  max: 4 + scenes.length,
 };
 const SECTION_STOPS = [SCROLL_STOPS.index, SCROLL_STOPS.workStart, SCROLL_STOPS.about, SCROLL_STOPS.contact];
 const RECRUITER_SECTION_IDS = ['r-index', 'r-work', 'r-about', 'r-contact'];
@@ -35,7 +36,7 @@ const touchDevice = navigator.maxTouchPoints > 0 && Math.min(screen.width, scree
 document.documentElement.classList.toggle('touch-device', touchDevice);
 let stableViewportHeight = document.querySelector('section').offsetHeight;
 function updateDesktopSiteScale() {
-  const ratio = touchDevice ? Math.max(1, Math.min(2.8, innerWidth / Math.min(screen.width, screen.height))) : 1;
+  const ratio = touchDevice ? Math.max(1, Math.min(2.8, innerWidth / (innerWidth > innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)))) : 1;
   document.documentElement.classList.toggle('desktop-site-touch', ratio > 1.35);
   document.documentElement.style.setProperty('--touch-scale', String(ratio));
 }
@@ -62,7 +63,7 @@ const motionButton = $('#motion');
 const tiltButton = $('#tilt');
 const soundButton = $('#sound');
 const skillsContainer = $('.skills');
-const careerTimeline = $('.timeline');
+
 const bioBlock = $('#about > div');
 const contactSection = $('#contact');
 const heroIntro = $('#intro');
@@ -87,6 +88,7 @@ const gestureHint = $('#gesture');
 const copyButton = $('#copy');
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const portraitQuery = matchMedia('(max-aspect-ratio: 1/1)');
 const mobileDockQuery = matchMedia('(max-aspect-ratio:1/1), (pointer:coarse)');
 
 // Application state.
@@ -149,7 +151,7 @@ let audioContext = null;
 let soundEnabled = false;
 let previousStop = -1;
 let copyResetTimer = 0;
-let settleTimer = 0;
+
 let themeTransition = null;
 let themeRequestId = 0;
 let dialogOpeningFrames = null;
@@ -167,7 +169,7 @@ const sceneGeometry = new Float32Array(8);
 const labGeometry = new Float32Array(8);
 
 function isAnyDialogOpen() {
-  return labDialog.open || jobDialog.open || caseDialog.open || overviewDialog.open || commandsDialog.open;
+  return $('#panel').open || labDialog.open || jobDialog.open || caseDialog.open || overviewDialog.open || commandsDialog.open;
 }
 
 function wakeLoop() {
@@ -220,21 +222,6 @@ function hydrateContent() {
         createElement('b', { textContent: '↗' }),
       ),
     ),
-  );
-
-  // Experience rail (Immersive view).
-  const rail = careerTimeline.querySelector('.rail');
-  rail.replaceChildren(
-    ...jobs.map((job) =>
-      createElement(
-        'button',
-        { type: 'button' },
-        createElement('small', { textContent: job.railDates }),
-        createElement('h3', { textContent: job.company }),
-        `${job.shortRole} · View role ↗`,
-      ),
-    ),
-    createElement('i'),
   );
 
   // Experience list (Recruiter view).
@@ -312,23 +299,43 @@ function hydrateContent() {
 hydrateContent();
 
 const skillPearls = [...skillsContainer.querySelectorAll('button')];
+const spokes = skillPearls.map(() => {
+  const line = createElement('i', { className: 'spoke', 'aria-hidden': 'true' });
+  $('.orbit').prepend(line);
+  return line;
+});
 const skillDescription = skillsContainer.querySelector('.skill-description');
-const milestoneButtons = [...careerTimeline.querySelectorAll('button')];
+skillPearls.forEach((button,i)=>{
+  button.insertAdjacentHTML('afterbegin',skillIcon(i));
+});
 
 function selectSkill(index) {
   skillPearls.forEach((button, j) => button.setAttribute('aria-pressed', String(index === j)));
+  spokes.forEach((line, i) => line.classList.toggle('selected', i === index));
   const tech = technologies[index];
   skillDescription.replaceChildren(
     createElement('b', { textContent: tech.label }),
     ` \u00a0 ${tech.tools}`,
   );
 }
-skillPearls.forEach((button, i) => button.addEventListener('click', () => selectSkill(i)));
+const examples = [
+  'I used React in the WellWiz kiosk and migrated 10+ AngularJS modules to React at HCLTech.',
+  'I connected a health kiosk to reporting services through 10+ Node.js and Express endpoints.',
+  'I used PostgreSQL for kiosk data and Redis to revoke access tokens.',
+  'I stored WebRTC recordings in AWS S3 at HCLTech and set up CI/CD for the WellWiz kiosk.',
+  'I used OpenAI and Anthropic APIs to turn validated readings into report summaries.',
+  'In Expense Tracker, RabbitMQ processes email jobs asynchronously while Redis caches data.',
+];
+skillPearls.forEach((button, i) => button.addEventListener('click', () => {
+  selectSkill(i);
+  showDetail(technologies[i].tools, examples[i]);
+}));
 selectSkill(0);
 
 function showcase(change) {
   projectIndex = (projectIndex + change + projects.length) % projects.length;
   const item = projects[projectIndex];
+  hidePreview();
 
   bubbleButton.setAttribute('aria-label', `Explore ${item.name} fullscreen`);
   projectHeading.setAttribute('aria-label', item.name);
@@ -342,22 +349,31 @@ function showcase(change) {
   );
   subtitleText.textContent = item.subtitle;
   caseTitle.textContent = item.name;
+  const study = studies[projectIndex];
   caseArticle.replaceChildren(
-    item.summary,
-    createElement('br'),
-    createElement('br'),
-    item.detail,
-    createElement('hr'),
-    item.stack,
+    ...['problem', 'decision', 'result'].map((key) =>
+      createElement('p', {}, createElement('strong', { textContent: key[0].toUpperCase() + key.slice(1) + '  ' }), study[key])),
+    createElement('b', { textContent: item.stack }),
   );
+  const explanation = createElement('p', { className: 'stage-note', 'aria-live': 'polite' });
+  const nodes = item.pipeline.map((step, i) => {
+    const button = createElement('button', { type: 'button', textContent: step });
+    button.onclick = () => {
+      nodes.forEach(node => node.setAttribute('aria-pressed', String(node === button)));
+      explanation.textContent = study.stages[i];
+    };
+    return button;
+  });
+  nodes[0].click();
   caseCount.textContent = `INTERACTIVE DEMO  /  0${projectIndex + 1}`;
   architectureContainer.replaceChildren(
     createElement('small', { textContent: 'HOW IT WORKS' }),
     createElement(
       'div',
       { className: 'flow' },
-      ...item.pipeline.map((step) => createElement('span', { textContent: step })),
+      ...nodes,
     ),
+    explanation,
     createElement(
       'div',
       { className: 'links' },
@@ -373,100 +389,105 @@ const contactLetters = [...contactLink.textContent].map((char) =>
 );
 contactLink.replaceChildren(...contactLetters);
 
-// Non-WebGL Canvas fallback droplets.
-const drops = skillPearls.map(() => {
-  const dot = createElement('i', { className: 'drop', 'aria-hidden': 'true' });
-  body.append(dot);
-  return dot;
+const storyArt = createElement('div',{className:'story-art'});
+const extras = createElement('div',{className:'extras'});
+$('.orbit').append(storyArt,extras);
+const drawStory = makeStoryArt(storyArt);
+const credentials = [...personalProjects,
+  {name:'MCA',description:'Kurukshetra University · 2025–2027 · In progress. I completed my BCA at Amity University in 2025.'},
+  {name:'Azure',description:'Microsoft Certified Azure Fundamentals · AZ-900 · October 2025.'}];
+function showDetail(title,description) {
+  $('#job > div').replaceChildren(createElement('h3',{textContent:title}),createElement('p',{textContent:description}));
+  jobDialog.showModal();
+}
+credentials.forEach(item=>{
+  const button=createElement('button',{className:'glass',textContent:item.name});
+  button.onclick=()=>showDetail(item.name,item.description);
+  extras.append(button);
 });
-
+const storyCopy = $('#about .narration');
+const storyLabel = $('#about .story-label');
+const storyTitle = $('#about h2');
+const storyNote = $('#about .note');
+const roleButton = $('#role-detail');
+const chapterButton = $('#chapters');
+const chaptersList = ['Introduction', ...projects.map(item=>item.name), ...scenes.map(scene=>scene[1]), 'Contact'];
+const serial = n=>String(n+1).padStart(2,'0');
+chapterButton.onclick=()=>{
+  $('#panel-heading').textContent='Chapters';
+  const list=createElement('div',{className:'chapter-list'});
+  chaptersList.forEach((title,i)=>{
+    const button=createElement('button',{'aria-current':Math.round(scrollProgress)===i?'step':null},
+      createElement('small',{textContent:serial(i)}),title);
+    button.onclick=()=>{panel.close();scrollStop(i)};
+    list.append(button);
+  });
+  panelContent.replaceChildren(list);
+  panel.showModal();
+  list.querySelector('[aria-current]')?.focus({preventScroll:true});
+  list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+};
+let shownScene=-1;
 function chapters(time) {
-  const aboutSection = sections[2];
-  const split = ease((scrollProgress - 3.26) / 0.67);
-  const fold = ease((scrollProgress - 4.18) / 0.66);
-  const distance = ease((scrollProgress - 3.47) / 0.53) * (1 - ease((scrollProgress - 4) / 0.53));
-  if (!skillsContainer.matches(':hover,:focus-within,:active')) {
-    orbitTime += Math.min(0.1, Math.max(0, time - lastOrbitTime));
+  const p=scrollProgress, stop=Math.round(p), index=Math.min(scenes.length-1, Math.max(0,stop-4));
+  const [label,title,copy,note]=scenes[index];
+  const arrival=ease((p-3.38)/.6);
+  const end=ease(p-18);
+  const fade=arrival*(1-end);
+  sections[2].style.visibility=fade>0?'visible':'hidden';
+  if(shownScene!==index){
+    shownScene=index;
+    const role=index>=6 && index<=7?1:index>=8 && index<=13?0:null;
+    storyLabel.textContent=label.toUpperCase()+(role===null?'  /  '+(index===14?'PERSONAL':'ENGINEERING'):'  /  '+jobs[role].railDates);
+    storyTitle.replaceChildren(title,createElement('span',{textContent:'.'}));
+    storyCopy.textContent=copy;
+    storyNote.textContent=note;
+    roleButton.hidden=role===null;
+    roleButton.onclick=()=>openRole(role);
+    $('#story-resume').hidden=index!==0 && index!==scenes.length-1;
   }
-  lastOrbitTime = time;
-
-  const spin = reducedMotion.matches ? 0 : orbitTime * 0.065;
-  skillPearls.forEach((button, i) => {
-    const angle = (i * Math.PI) / 3 + spin;
-    button.style.transform = `translate(-50%,-50%) translate(${Math.cos(angle) * distance * 37}cqw,${Math.sin(angle) * distance * 35}cqh) scale(${0.24 + 0.76 * distance})`;
+  const delta=p-4-index;
+  const reveal=(1-ease((Math.abs(delta)-.23)/.27))*(1-ease((Math.abs(scrollVelocity)-4)/6));
+  bioBlock.style.opacity=String(fade*reveal);
+  bioBlock.style.transform=`translateY(${-delta*30}px)`;
+  storyTitle.style.transform=`perspective(700px) rotateX(${delta*13}deg)`;
+  skillsContainer.style.opacity=String(fade);
+  const distance=arrival*(1-ease(p-4));
+  if (distance>0 && !skillsContainer.matches(':hover,:focus-within,:active')) {
+    orbitTime+=Math.min(.1,Math.max(0,time-lastOrbitTime));
+  }
+  lastOrbitTime=time;
+  const spin=reducedMotion.matches?0:orbitTime*.065;
+  skillPearls.forEach((button,i)=>{
+    const angle=i*Math.PI/3+spin;
+    spokes[i].style.transform=`rotate(${angle}rad) scaleX(${distance})`;
+    button.style.transform=`translate(-50%,-50%) translate(${Math.cos(angle)*distance*37}cqw,${Math.sin(angle)*distance*35}cqh) scale(${.24+.76*distance})`;
+    if(button.inert!==(stop!==4))button.inert=stop!==4;
+    button.style.opacity=String(distance);
   });
-
-  const profileVisibility = split * (1 - fold);
-  skillsContainer.style.setProperty('--unfold', String(ease((distance - 0.48) / 0.44)));
-  aboutSection.style.visibility = scrollProgress > 3.25 && scrollProgress < 7 ? 'visible' : 'hidden';
-
-  for (const node of [bioBlock, skillsContainer]) {
-    node.inert = scrollProgress > 4.5;
-    node.style.opacity = String(profileVisibility);
-    node.style.visibility = profileVisibility ? 'visible' : 'hidden';
-    node.style.transform = node === bioBlock ? `translateY(${(1 - profileVisibility) * 5}vh)` : 'none';
-  }
-
-  const track = ease((scrollProgress - 4.22) / 0.56) * (1 - ease((scrollProgress - 6.25) / 0.65));
-  careerTimeline.style.opacity = String(track);
-  careerTimeline.style.visibility = track ? 'visible' : 'hidden';
-  careerTimeline.inert = scrollProgress < 4.5 || scrollProgress > 6.5;
-
-  const progress = ease(scrollProgress - SCROLL_STOPS.experience);
-  careerTimeline.style.setProperty('--progress', String(progress));
-  milestoneButtons.forEach((node, i) => {
-    const focus = 1 - Math.abs(i - progress);
-    node.style.transform = `scale(${0.91 + 0.09 * focus})`;
-    node.style.opacity = String(0.54 + 0.46 * focus);
-    if (i === Math.round(progress)) node.setAttribute('aria-current', 'step');
-    else node.removeAttribute('aria-current');
-  });
-
-  const end = ease((scrollProgress - 6.18) / 0.82);
-  if (!body.classList.contains('fluid')) {
-    const merger = ease((scrollProgress - 6.04) / 0.85);
-    const trail = merger * (1 - merger) * 4;
-    const startX = isMobileViewport() ? 10 : 16;
-    for (const [i, dot] of drops.entries()) {
-      const angle = (i * Math.PI) / 3;
-      const mx = startX + merger * (50 - startX);
-      dot.style.transform = `translate(-50%,-50%) scale(${trail})`;
-      dot.style.left = `${mx + Math.cos(angle) * trail * 16}%`;
-      dot.style.top = `${58 - 15 * merger + Math.sin(angle) * trail * 14}%`;
-      dot.style.visibility = trail > 0.001 ? 'visible' : 'hidden';
-    }
-  }
-
-  contactSection.style.visibility = end ? 'visible' : 'hidden';
-  contactSection.style.opacity = String(end);
-  contactSection.style.setProperty('--join', String(1 - end));
-  contactLetters.forEach((node, i) => {
-    node.style.transform = `translateY(${Math.sin(i * 0.7) * (1 - end) * 55}px)`;
-  });
-
-  nextButton.textContent =
-    stage === 2
-      ? scrollProgress < 4.5
-        ? 'Experience ↓'
-        : scrollProgress < 5.5
-          ? 'Earlier role ↓'
-          : 'Get in touch ↓'
-      : stage === 3
-        ? 'Back to top ↑'
-        : stage === 0
-          ? 'Scroll to shift ↓'
-          : '';
-
-  if (body.classList.contains('inspect')) {
-    const backend = posterRenderer?.isWebGL ? 'WEBGL' : 'CANVAS';
-    statsOutput.textContent = `SCROLL ${scrollProgress.toFixed(2)} / ${SCROLL_STOPS.max}   ·   ${backend}   ·   ${Math.round(adaptiveQuality * 100)}%`;
-  }
+  $('.orbit strong').style.opacity=String(distance);
+  skillDescription.style.opacity=String(distance);
+  extras.style.opacity=String(ease(p-17)*(1-end));
+  extras.style.transform=`scale(${.2+.8*ease(p-17)*(1-end)})`;
+  extras.inert=stop!==18;
+  storyArt.style.opacity=String(ease(p-4)*(1-ease(p-17)));
+  if(p>4 && p<18)drawStory(p);
+  contactSection.style.visibility=end?'visible':'hidden';
+  contactSection.style.opacity=String(end);
+  contactSection.style.setProperty('--join',String(1-end));
+  contactLetters.forEach((node,i)=>node.style.transform=`translateY(${Math.sin(i*.7)*(1-end)*55}px)`);
+  if(stage===2)nextButton.textContent=stop===18?'Get in touch ↓':'Continue ↓';
+  if(body.classList.contains('inspect'))statsOutput.textContent=`SCROLL ${p.toFixed(2)} / ${SCROLL_STOPS.max} · ${posterRenderer?.isWebGL?'WEBGL':'CANVAS'} · ${Math.round(adaptiveQuality*100)}%`;
 }
 
 // Keep scroll distances stable when the mobile address bar collapses.
 const chapterHeight = () => layout?.step || innerHeight;
+let flight = null;
 const scrollStop = (stop) => {
-  scrollTo({ top: stop * chapterHeight(), behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+  const distance = Math.abs(stop - scrollProgress);
+  const animate = !reducedMotion.matches && distance > 0.01 && distance <= 1.05;
+  flight = animate ? { from: scrollProgress, to: stop, start: performance.now() } : null;
+  scrollTo({ top: stop * chapterHeight(), behavior: reducedMotion.matches || animate ? 'instant' : 'smooth' });
   dirty = true;
   wakeLoop();
 };
@@ -486,6 +507,7 @@ function go(sectionIndex) {
 }
 
 function expandCaseDialog(origin) {
+  hidePreview();
   returnScrollPosition = readingMode ? scrollY : scrollProgress;
   cleanupDemo = mountDemo(projectIndex, caseDisplay);
   const box = origin.getBoundingClientRect();
@@ -563,6 +585,92 @@ document.querySelectorAll('[data-project]').forEach((el) => {
     expandCaseDialog($('#quick'));
   });
 });
+const panel = $('#panel');
+const panelContent = $('#panel-content');
+$('#panel .dialog-close').onclick = () => panel.close();
+function openPanel(kind) {
+  overviewDialog.close();
+  panelContent.replaceChildren();
+  const compare = kind === 'compare';
+  $('#panel-heading').textContent = compare ? 'Compare projects' : 'Discuss a role';
+  if (compare) {
+    const grid = createElement('div', { className: 'comparison' });
+    projects.forEach((item, i) => {
+      const launch = createElement('button', { className: 'primary', textContent: 'Try demo ↗' });
+      launch.onclick = () => {
+        panel.close();
+        showcase(i - projectIndex);
+        expandCaseDialog(readingMode ? $('#r-work button') : quickButton);
+      };
+      grid.append(createElement('div', {},
+        createElement('h3', { textContent: item.name }),
+        createElement('p', { textContent: studies[i].responsibility }),
+        createElement('b', { textContent: item.stack }),
+        createElement('p', { textContent: item.pipeline.join(' → ') }), launch));
+    });
+    panelContent.append(grid);
+  } else {
+    const role = createElement('select', { 'aria-label': 'Role' },
+      ...['Full Stack Engineer', 'Frontend Engineer', 'Backend Engineer'].map(textContent => createElement('option', { textContent })));
+    const company = createElement('input', { placeholder: 'Company (optional)', 'aria-label': 'Company', maxlength: 90 });
+    const note = createElement('textarea', { rows: 5, 'aria-label': 'Message' });
+    const draft = createElement('a', { className: 'primary', textContent: 'Open email draft ↗' });
+    const update = () => {
+      const subject = role.value + ' opportunity' + (company.value.trim() ? ' at ' + company.value.trim() : '');
+      draft.href = 'mailto:' + contact.email + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(note.value);
+    };
+    const messages = ['React and Node.js applications', 'React migrations and shared components', 'APIs and device integrations'];
+    role.onchange = () => {
+      note.value = 'Hi Priyanshu,\n\nYour experience with ' + messages[role.selectedIndex] + ' caught my attention. Would you be open to discussing a ' + role.value + ' position?';
+      update();
+    };
+    company.oninput = note.oninput = update;
+    role.onchange();
+    panelContent.append(role, company, note, draft);
+  }
+  panel.showModal();
+  panel.scrollTop = 0;
+}
+document.querySelectorAll('[data-panel]').forEach(button => button.onclick = () => openPanel(button.dataset.panel));
+
+// Render the same demo inside a circular, non-interactive viewport.
+let previewCleanup = null;
+const preview = createElement('div', { className: 'live-preview', inert: true, 'aria-hidden': 'true' });
+const miniature = createElement('div', { className: 'display' });
+preview.append(miniature);
+bubbleButton.append(preview);
+function hidePreview() {
+  previewCleanup?.();
+  previewCleanup = null;
+  preview.classList.remove('visible');
+}
+function showPreview() {
+  if (reducedMotion.matches || paused || stage !== 1 || previewCleanup || Math.abs(scrollVelocity) > 0.1 || isAnyDialogOpen()) return;
+  const dispose = mountDemo(projectIndex, miniature);
+  const slider = miniature.querySelector('[type=range]');
+  const editor = miniature.querySelector('textarea');
+  let timer;
+  if (slider || editor) {
+    timer = setInterval(() => {
+      if (slider) {
+        slider.value = (Number(slider.value) + 2) % 360;
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        const select = miniature.querySelector('select');
+        select.selectedIndex = 1 - select.selectedIndex;
+        select.dispatchEvent(new Event('change'));
+      }
+    }, slider ? 65 : 1600);
+  }
+  miniature.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  previewCleanup = () => { clearInterval(timer); dispose(); };
+  preview.classList.add('visible');
+}
+bubbleButton.onpointerenter = event => { if (event.pointerType === 'mouse') showPreview(); };
+bubbleButton.onpointerleave = hidePreview;
+bubbleButton.onfocus = () => { if (bubbleButton.matches(':focus-visible')) showPreview(); };
+bubbleButton.onblur = hidePreview;
+
 showcase(0);
 
 arrowsContainer.firstElementChild.addEventListener('click', () => stepProject(-1));
@@ -613,6 +721,7 @@ function hideDockPreview() {
 
 function showDockPreview() {
   const item = projects[projectIndex];
+  hideDockPreview();
   dockPreview.replaceChildren(
     createElement('strong', { textContent: item.name }),
     createElement('span', { textContent: item.subtitle }),
@@ -773,9 +882,23 @@ function toggleInspectMode() {
 
 const commandActions = [
   ...['Index', 'Projects', 'Skills', 'Contact'].map((label, i) => [label, () => go(i)]),
+  ...jobs.map((job, i) => [job.company + ' · Experience', () => openRole(i), [job.role, job.summary, ...job.points].join(' ')]),
+  ...technologies.map((tech, i) => [tech.name + ' · ' + tech.label, () => {
+    selectSkill(i);
+    if (readingMode) $('#r-skills').scrollIntoView();
+    else go(2);
+  }, tech.tools]),
+  ...personalProjects.map(item => [item.name, () => {
+    overviewDialog.showModal();
+    $('#overview .personal').open = true;
+    $('#overview .personal').scrollIntoView();
+  }, item.description]),
+  ['Compare projects', () => openPanel('compare')],
+  ['Draft a role enquiry', () => openPanel('enquiry'), contact.email + ' contact email'],
   ...projects.map((item, i) => [
     item.name,
     () => (readingMode ? document.querySelectorAll('[data-demo]')[i].click() : scrollStop(i + 1)),
+    [item.summary, item.stack, ...item.pipeline].join(" "),
   ]),
   ['Behind the Glass', () => openLab()],
   ['Switch portfolio mode', () => setReadingMode(!readingMode)],
@@ -788,8 +911,9 @@ const commandActions = [
 function filterCommands() {
   commandResults.replaceChildren();
   const query = searchInput.value.trim().toLowerCase();
-  for (const [label, action] of commandActions) {
-    if (!label.toLowerCase().includes(query)) continue;
+  for (const [label, action, keywords = ''] of commandActions) {
+    const haystack = (label + ' ' + keywords).toLowerCase();
+    if (!query.split(/\s+/).every(term => haystack.includes(term))) continue;
     const button = createElement('button', { type: 'button', textContent: label });
     button.addEventListener('click', () => {
       commandsDialog.close();
@@ -835,7 +959,7 @@ nextButton.addEventListener('click', () => {
 });
 
 addEventListener('keydown', (event) => {
-  if (jobDialog.open || labDialog.open) return;
+  if ($('#panel').open || jobDialog.open || labDialog.open) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !caseDialog.open) {
     event.preventDefault();
     if (commandsDialog.open) commandsDialog.close();
@@ -967,7 +1091,7 @@ lensButton.addEventListener('pointerdown', (event) => {
     x: event.clientX,
     y: event.clientY,
     dx: event.clientX - lensX * innerWidth,
-    dy: event.clientY - lensY * innerHeight,
+    dy: event.clientY - lensY * viewportHeight(),
     moved: false,
   };
   wakeLoop();
@@ -986,10 +1110,10 @@ lensButton.addEventListener('pointermove', (event) => {
   if (Math.hypot(event.clientX - lensDrag.x, event.clientY - lensDrag.y) > 4) lensDrag.moved = true;
   const elapsed = Math.max(0.01, (event.timeStamp - lensDrag.time) / 1000);
   throwX = clamp((event.clientX - lensDrag.dx - lensX * innerWidth) / innerWidth / elapsed / 2) * 2;
-  throwY = clamp((event.clientY - lensDrag.dy - lensY * innerHeight) / innerHeight / elapsed / 2) * 2;
+  throwY = clamp((event.clientY - lensDrag.dy - lensY * viewportHeight()) / viewportHeight() / elapsed / 2) * 2;
   lensDrag.time = event.timeStamp;
   lensX = Math.min(0.94, Math.max(0.06, (event.clientX - lensDrag.dx) / innerWidth));
-  lensY = Math.min(0.84, Math.max(0.15, (event.clientY - lensDrag.dy) / innerHeight));
+  lensY = Math.min(0.84, Math.max(0.15, (event.clientY - lensDrag.dy) / viewportHeight()));
   dirty = true;
   wakeLoop();
 });
@@ -1126,8 +1250,9 @@ function adaptQuality(dt) {
   if (document.hidden || dt <= 0) return;
   slowSeconds = dt > 0.024 ? slowSeconds + dt : Math.max(0, slowSeconds - 2 * dt);
   fastSeconds = dt < 0.018 ? fastSeconds + dt : Math.max(0, fastSeconds - 4 * dt);
-  if (slowSeconds > 1.1 || fastSeconds > 6) {
-    adaptiveQuality = Math.min(maximumQuality, Math.max(0.65, adaptiveQuality + (slowSeconds > 1.1 ? -0.175 : 0.175)));
+  if (slowSeconds > 0.7 || fastSeconds > 6) {
+    adaptiveQuality = Math.min(maximumQuality, Math.max(0.65, adaptiveQuality + (slowSeconds > 0.7 ? -0.175 : 0.175)));
+    body.classList.toggle('economy', adaptiveQuality <= 0.66);
     slowSeconds = 0;
     fastSeconds = 0;
   }
@@ -1142,6 +1267,7 @@ bubbleButton.addEventListener('pointerdown', (event) => {
   holdInspectTimer = setTimeout(() => {
     if (bubbleGrip && !bubbleGrip.moved) {
       examining = true;
+      showPreview();
       dirty = true;
       triggerHaptic();
       wakeLoop();
@@ -1170,6 +1296,7 @@ function endBubbleDrag(event) {
   if (event.timeStamp - bubbleGrip.time > 100 || event.type !== 'pointerup') artRotationSpeed = 0;
   bubbleGrip = null;
   examining = false;
+  hidePreview();
   dirty = true;
   wakeLoop();
 }
@@ -1250,7 +1377,7 @@ soundButton.addEventListener('click', async () => {
   }
 });
 
-// Layout measurement mirrors .rail geometry (left: 4%, top: 23%, travel: 54%, width: 8%).
+// Measure the shared stage once per layout change.
 function measureLayout() {
   const rect = (node) => node.getBoundingClientRect();
   const height = viewportHeight();
@@ -1259,7 +1386,7 @@ function measureLayout() {
     return [(box.x + box.width / 2) / innerWidth, (box.y + box.height / 2) / height, box.width, box.height];
   };
   const orbit = center($('.orbit'));
-  const rail = rect($('.rail'));
+
   const contactCenter = center($('#contact h2'));
   const target = $('#contact h2 a');
   const workHeight = workCopy.offsetHeight;
@@ -1267,7 +1394,7 @@ function measureLayout() {
   const top = rect(header).bottom;
 
   layout = {
-    step: Math.max(1, ($('main').offsetHeight - height) / SCROLL_STOPS.max),
+    step: Math.max(1, track.getBoundingClientRect().height / SCROLL_STOPS.max),
     orbit,
     contact: contactCenter,
     workHeight,
@@ -1275,10 +1402,6 @@ function measureLayout() {
     bottom,
     contactWidth: target.offsetWidth,
     contactHeight: target.offsetHeight,
-    railX: (rail.x + rail.width * 0.04) / innerWidth,
-    railTop: (rail.y + rail.height * 0.23) / height,
-    railTravel: (rail.height * 0.54) / height,
-    railR: rail.width * 0.04,
     painted: false,
   };
 }
@@ -1356,20 +1479,30 @@ function paint(ms, throttled = false) {
   const target = reducedMotion.matches ? Math.round(raw) : raw;
   const previous = scrollProgress;
 
-  // Exact critically damped spring. Native touch and wheel momentum stay intact.
-  const omega = scrollFollowRate(target - scrollProgress, isMobileViewport());
-  const decay = Math.exp(-omega * dt);
-  const error = scrollProgress - target;
-  const impulse = scrollVelocity + omega * error;
-  scrollProgress = target + (error + impulse * dt) * decay;
-  scrollVelocity = (scrollVelocity - omega * impulse * dt) * decay;
-  if (reducedMotion.matches || (Math.abs(scrollProgress - target) < 0.00016 && Math.abs(scrollVelocity) < 0.005)) {
-    scrollProgress = target;
-    scrollVelocity = 0;
+  // Cancel immediately if a swipe, resize or scroll bar takes over.
+  if (flight && (reducedMotion.matches || Math.abs(raw - flight.to) > 0.004)) flight = null;
+  if (flight) {
+    const tick = cameraFlight(flight.from, target, (ms - flight.start) / 1000);
+    scrollProgress = tick.position;
+    scrollVelocity = tick.velocity;
+    if (tick.done) flight = null;
+  } else {
+    // Exact critically damped spring. Native touch and wheel momentum stay intact.
+    const omega = scrollFollowRate(target - scrollProgress, isMobileViewport());
+    const decay = Math.exp(-omega * dt);
+    const error = scrollProgress - target;
+    const impulse = scrollVelocity + omega * error;
+    scrollProgress = target + (error + impulse * dt) * decay;
+    scrollVelocity = (scrollVelocity - omega * impulse * dt) * decay;
+    if (reducedMotion.matches || (Math.abs(scrollProgress - target) < 0.00016 && Math.abs(scrollVelocity) < 0.005)) {
+      scrollProgress = target;
+      scrollVelocity = 0;
+    }
   }
 
-  if (raw === 0) glide(ms, dt);
+  if (raw === 0 && !flight) glide(ms, dt);
   const ambientActive = !paused && !reducedMotion.matches;
+  if (previewCleanup && (paused || Math.abs(scrollVelocity) > 0.1)) hidePreview();
   const springSettled = scrollProgress === target && scrollVelocity === 0;
   const heroSettled = scrollProgress < 0.1 && (!ambientActive || ms < resumeGlideAt || Boolean(lensDrag));
   if (!dirty && previous === scrollProgress && springSettled && (heroSettled || scrollProgress >= 4.55 || !ambientActive)) {
@@ -1380,19 +1513,22 @@ function paint(ms, throttled = false) {
   dirty = false;
 
   const stop = Math.round(scrollProgress);
-  const nextStage = stop === 0 ? 0 : stop <= 3 ? 1 : stop <= 6 ? 2 : 3;
+  const nextStage = stop === 0 ? 0 : stop <= 3 ? 1 : stop < SCROLL_STOPS.contact ? 2 : 3;
   if (previousStop !== stop) {
     if (previousStop >= 0) playChime(stop % 2 ? 0.42 : -0.42);
     previousStop = stop;
+    meterOutput.textContent = serial(stop)+' / '+chaptersList.length;
+    chapterButton.setAttribute('aria-label','Choose a chapter, now at '+chaptersList[stop]);
   }
 
   if (stage !== nextStage) {
     stage = nextStage;
+    hidePreview();
     motionButton.hidden = nextStage !== 0 || !posterRenderer;
     sections.forEach((el, i) => {
       el.inert = i !== nextStage;
     });
-    meterOutput.textContent = `0${nextStage + 1} / 04`;
+
     arrowsContainer.hidden = nextStage !== 1;
     nextButton.hidden = nextStage === 1;
     nextButton.textContent = ['Scroll to shift ↓', '', 'Get in touch ↓', 'Back to top ↑'][nextStage];
@@ -1407,15 +1543,19 @@ function paint(ms, throttled = false) {
 
   const w = innerWidth;
   const baseRadius = Math.min(w * 0.218, h * (h < 510 ? 0.17 : 0.203));
-  const mobile = isMobileViewport() && w <= h;
-  // Reserved breakpoint flag preserved from original layout calculation.
-  const compact = mobile && h <= 720;
-  void compact;
+  const mobile = portraitQuery.matches;
+
   const enter = ease(scrollProgress);
   const exit = ease(scrollProgress - 3);
   const page = Math.max(0, Math.min(2, scrollProgress - 1));
   const activeProject = Math.round(page);
-  if (!caseDialog.open && activeProject !== projectIndex) showcase(activeProject - projectIndex);
+  if (!caseDialog.open && activeProject !== projectIndex) {
+    showcase(activeProject - projectIndex);
+    if (mobile && !reducedMotion.matches && nextStage === 1) {
+      workCopy.animate([{ opacity: 0.55, translate: '0 6px' }, { opacity: 1, translate: '0 0' }],
+        { duration: 220, easing: 'ease-out' });
+    }
+  }
 
   // A single reversible path. Each half wave crosses the stage once.
   const leg = Math.floor(page);
@@ -1426,28 +1566,27 @@ function paint(ms, throttled = false) {
   if (ambientActive) floatTime += dt;
   const drift = ambientActive ? Math.sin(floatTime * 1.35) * 0.008 : 0;
 
-  const { top, bottom, workHeight, orbit, railX, railTop, railTravel, railR, contact: contactCenter, contactWidth, contactHeight } = layout;
+  const { top, bottom, workHeight, orbit, contact: contactCenter, contactWidth, contactHeight } = layout;
   const gap = mobile ? Math.max(12, h * 0.025) : 0;
   const space = Math.max(80, bottom - top - workHeight - gap - 48);
-  const size = mobile ? Math.min(0.392 * w, space * 0.49) : Math.min(0.218 * w, 0.315 * h);
+  const size = mobile ? Math.min(0.356 * w, space * 0.43) : Math.min(0.218 * w, 0.315 * h);
   const workMid = mobile ? (top + 16 + space * 0.5) / h : 0.485;
   const handed = leg === 1 ? -1 : 1;
   const workX = mobile
     ? 0.5 + 0.075 * arc
     : bezier(0.5 + 0.222 * handed, 0.5 + 0.19 * handed, 0.5 - 0.19 * handed, 0.5 - 0.222 * handed, legProgress);
-  const workY = workMid + drift - (mobile ? 0.033 : arc > 0 ? 0.1 : 0.06) * arc;
-  const fold = ease((scrollProgress - 4.13) / 0.87);
-  const railProgress = ease(scrollProgress - SCROLL_STOPS.experience);
-  const end = ease(scrollProgress - 6);
-  const destinationX = mix(orbit[0], railX, fold);
-  const destinationY = mix(orbit[1], railTop + railTravel * railProgress, fold);
+  const workY = workMid + drift - (mobile ? 0.018 * Math.abs(arc) : 0.046 * arc);
+  const pose = storyPose(scrollProgress);
+  const end = ease(scrollProgress - (SCROLL_STOPS.contact-1));
+  const destinationX = orbit[0]+(pose.x-250)*orbit[2]/500/w;
+  const destinationY = orbit[1]+(pose.y-250)*orbit[2]/500/h;
   const pathX = mix(mix(bezier(lensX, lensX, 0.52, workX, enter), workX, enter), mix(destinationX, contactCenter[0], end), exit);
   const pathY = mix(mix(lensY, workY, enter), mix(destinationY, contactCenter[1], end), exit) - 0.055 * Math.sin(Math.PI * end);
   const spread = ease((scrollProgress - 3.47) / 0.53) * (1 - ease((scrollProgress - 4) / 0.53));
   const pearlR = orbit[2] * 0.115;
-  const lateR = mix(mix(pearlR * 1.22, railR, fold), contactHeight * 0.5, end);
+  const lateR = mix(pose.radius*orbit[2]/500, contactHeight * 0.5, end);
 
-  sceneGeometry.set([spread, orbitTime * 0.065, orbit[2] * 0.37, pearlR, end, contactWidth * 0.5, inspectZoom, artRotation]);
+  sceneGeometry.set([spread + Math.sin(Math.PI*end)**2, orbitTime * 0.065, orbit[2] * 0.37, pearlR, end, contactWidth * 0.5, inspectZoom, artRotation]);
 
   const dx = (mouseX - pathX * w) / size;
   const dy = (mouseY - pathY * h) / size;
@@ -1463,13 +1602,15 @@ function paint(ms, throttled = false) {
   const cx = pathX + (lookX * size * 0.065 * influence) / w;
   const cy = pathY + (lookY * size * 0.065 * influence) / h;
   const speed = Math.tanh(Math.abs(scrollVelocity) * 0.36);
-  const depth = 0.055 * Math.sin(2 * Math.PI * turn) - 0.125 * swap;
+  // Dolly towards the active artwork while banking around the next plane.
+  const push = reducedMotion.matches ? 0 : Math.sin(Math.PI * page) ** 2;
+  const depth = (mobile ? 0.18 : 0.52) * push + 0.055 * Math.sin(2 * Math.PI * turn);
   const arrival = Math.sin(Math.PI * enter);
   const landing = Math.sin(Math.PI * end);
   const radius =
     mix(
       mix(baseRadius, size, enter) +
-        arrival * Math.min(w, h) * 0.205 +
+        arrival * Math.min(w, h) * (mobile ? 0.22 : 0.39) +
         size * (depth + 0.009 * Math.sin(floatTime * 1.65) * influence + 0.055 * inspectZoom),
       lateR,
       exit,
@@ -1538,6 +1679,7 @@ function paint(ms, throttled = false) {
   }
 
   const stillMoving =
+    Boolean(flight) ||
     dirty ||
     scrollProgress !== target ||
     Math.abs(scrollVelocity) >= 0.005 ||
@@ -1559,35 +1701,44 @@ function paint(ms, throttled = false) {
   workSection.classList.toggle('right', activeProject === 1);
 
   const delta = scrollProgress - 1 - activeProject;
-  const alpha = projectCopyOpacity(scrollProgress, activeProject);
+  const crossing = ease((Math.abs(delta) - 0.13) / 0.36);
+  const alpha = projectCopyOpacity(scrollProgress, activeProject) * (mobile ? 1 : 1 - crossing);
   workCopy.style.opacity = String(alpha);
   workCopy.style.top = mobile ? `${workMid * h + size + gap + workHeight / 2}px` : '50%';
   gestureHint.style.opacity = String(alpha * 0.72);
   gestureHint.style.top = `${mobile ? workMid * h + size + gap + workHeight + 9 : workMid * h + size + 17}px`;
   gestureHint.style.left = `${mobile ? 50 : activeProject === 1 ? 27.8 : 72.2}%`;
-  workCopy.style.filter = 'none';
+  const bank = reducedMotion.matches ? 0 : Math.tanh(scrollVelocity * 0.46);
+  const face = activeProject === 1 ? -1 : 1;
+  projectHeading.style.transformOrigin = mobile ? 'center' : 'left center';
+  projectHeading.style.transform = `perspective(850px) rotateY(${mobile ? 0 : bank * face * 16}deg) skewX(${bank * -3}deg) scaleY(${1 + speed * .095})`;
+  workCopy.style.setProperty('--gallery-accent', ['#b39aff', '#ff7959', '#66d5ff'][activeProject]);
 
   for (const [i, glyph] of [...projectHeading.children].entries()) {
-    glyph.style.transform = `translateY(${(1 - alpha) * Math.sin(i * 0.68) * 22}px)`;
+    glyph.style.transform = `translateY(${(1 - alpha) * Math.sin(i * 0.68) * (mobile ? 10 : 22)}px)`;
   }
-  workCopy.style.transform = `translateY(-50%) translateY(${-delta * 12}vh)`;
+  workCopy.style.transform = `translateY(-50%) translateY(${-delta * (mobile ? 1 : 5)}vh)`;
   workCopy.inert = alpha < 0.12;
   return true;
 }
 
-// Let an interrupted crossing settle on readable project copy after scrolling stops.
-document.addEventListener('scrollend', () => {
-  clearTimeout(settleTimer);
-  const at = scrollY / chapterHeight();
-  if (touchDevice || readingMode || dockSliding || bubbleGrip || at < 0.38 || at > 6.8 || Math.abs(at - Math.round(at)) < 0.23 || reducedMotion.matches) {
-    return;
-  }
-  settleTimer = setTimeout(() => {
-    if (!readingMode && !caseDialog.open && !overviewDialog.open && !commandsDialog.open && Math.abs(scrollY / chapterHeight() - at) < 0.001) {
-      scrollStop(Math.round(at));
-    }
-  }, 520);
-});
+// Native touch momentum and snap stops keep vertical swipes compositor-driven.
+const track = createElement('div', { className: 'snap-track', 'aria-hidden': 'true' });
+for (let i = 0; i <= SCROLL_STOPS.max; i++) {
+  const marker = createElement('i');
+  marker.style.top = (100 * i / SCROLL_STOPS.max) + '%';
+  track.append(marker);
+}
+$('main').append(track);
+$('main').style.setProperty('--stops', SCROLL_STOPS.max);
+const wheelStep = wheelStepper();
+addEventListener('wheel', event => {
+  if (readingMode || isAnyDialogOpen() || dockSliding || event.ctrlKey || event.metaKey ||
+      Math.abs(event.deltaY) <= Math.abs(event.deltaX) || !event.cancelable) return;
+  event.preventDefault();
+  const direction = wheelStep(event.deltaY * (event.deltaMode ? 40 : 1), event.timeStamp);
+  if (direction) scrollStop(Math.max(0, Math.min(SCROLL_STOPS.max, Math.round(scrollY / chapterHeight()) + direction)));
+}, { passive: false });
 
 function frame(ms) {
   animationId = 0;
@@ -1596,7 +1747,7 @@ function frame(ms) {
   idleFrame = false;
   if (shouldContinue && !readingMode && !document.hidden && !isAnyDialogOpen()) {
     const settled = layout && Math.abs(scrollY / layout.step - scrollProgress) < 0.00016;
-    if (touchDevice && settled && !dirty && !lensDrag && !bubbleGrip && !examining) {
+    if (!flight && touchDevice && settled && !dirty && !lensDrag && !bubbleGrip && !examining) {
       // Keep ambient glass moving at a lower rate on touch devices. Any input
       // cancels this timer through wakeLoop, restoring full-rate interaction.
       idleFrameTimer = setTimeout(() => {
@@ -1638,7 +1789,7 @@ document.addEventListener('visibilitychange', () => {
     wakeLoop();
   }
 });
-for (const dialogEl of [caseDialog, overviewDialog, commandsDialog, jobDialog, labDialog]) {
+for (const dialogEl of [caseDialog, overviewDialog, commandsDialog, jobDialog, labDialog, $('#panel')]) {
   dialogEl.addEventListener('close', () => {
     dirty = true;
     wakeLoop();
@@ -1674,6 +1825,8 @@ function setReadingMode(value, updateHash = true) {
   if (value === readingMode) return;
   clearTextGlass();
   if (value) savedImmersiveScroll = scrollY;
+  hidePreview();
+  flight = null;
   readingMode = value;
   cancelAnimationFrame(animationId);
   clearTimeout(idleFrameTimer);
@@ -1708,13 +1861,11 @@ $('#recruiter-mode').addEventListener('click', () => setReadingMode(true));
 $('#immersive-mode').addEventListener('click', () => setReadingMode(false));
 addEventListener('hashchange', () => setReadingMode(location.hash === '#recruiter', false));
 
-milestoneButtons.forEach((button, i) => {
-  button.addEventListener('click', () => {
-    $('#job > div').replaceChildren(createExperienceFragment(jobs[i]));
-    jobDialog.showModal();
-    jobDialog.scrollTop = 0;
-  });
-});
+function openRole(i) {
+  $('#job > div').replaceChildren(createExperienceFragment(jobs[i]));
+  jobDialog.showModal();
+  jobDialog.scrollTop = 0;
+}
 $('#job button').addEventListener('click', () => jobDialog.close());
 
 // Behind the Glass shader playground.

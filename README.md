@@ -18,6 +18,7 @@ Run `node --test tests/portfolio.test.cjs` to execute the dependency-free unit t
 - `src/dom.js` — URL validation, HTML escaping and safe DOM helper functions.
 - `src/demos.js` — Atlas City, Signal Lab and Orbit Studio interactive demos plus pure testable helpers.
 - `src/optics.js` — WebGL GLSL shader renderer, procedural project atlas and Canvas 2D fallback.
+- `src/story.js` — chapter copy, vector illustrations and lens coordinates.
 - `src/scroll.js` — scroll-follow tuning and readable project transitions.
 - `src/app.js` — main application controller, scroll choreography, gestures, dialogs, theme transitions and Behind the Glass playground.
 - `build.cjs` — zero-dependency standalone single-file bundler.
@@ -38,3 +39,9 @@ Atlas City displays a generated GeoJSON district. Signal Lab samples browser fra
 - Tilt and sound are opt-in. Tilt requires a compatible browser on localhost or HTTPS. Sensor data remains local. Reduced motion starts paused and uses discrete scroll positions.
 
 Anton and Geist are served locally. Their licenses are included.
+
+## Exploring the portfolio
+
+Immersive mode uses native swipe snapping and groups wheel momentum into one step. The twenty stops cover the introduction, three demos, the technology orbit, architecture, HCLTech, WellWiz, personal work and contact. Use the chapter counter to jump between scenes. The kiosk and dashboard are illustrative reconstructions. Recruiter mode and dialogs scroll freely.
+
+Hover or hold a project lens for a live preview. Open the demo to inspect each architecture step. Quick view includes comparison and search. The contact form opens an editable draft in your email app. It does not send messages.

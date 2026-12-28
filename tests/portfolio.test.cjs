@@ -141,3 +141,48 @@ test('build.cjs produces a valid self-contained HTML bundle', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('wheel momentum advances one stop and permits reversal', async () => {
+  const { wheelStepper } = await loadModule('src/scroll.js');
+  const step = wheelStepper();
+  assert.deepEqual([step(3, 0), step(6, 14), step(45, 25), step(12, 90), step(2, 140)], [0, 1, 0, 0, 0]);
+  assert.equal(step(120, 400), 1);
+  assert.equal(step(-80, 460), -1);
+  assert.equal(step(-20, 490), 0);
+});
+
+test('all interactive architecture steps have explanations', async () => {
+  const { projects, studies } = await loadModule('src/data.js');
+  assert.equal(projects.length, studies.length);
+  projects.forEach((project, index) => {
+    assert.equal(studies[index].stages.length, project.pipeline.length);
+    assert.ok(studies[index].stages.every(Boolean));
+  });
+});
+
+test('camera steps land at rest and retrace the same path in reverse', async () => {
+  const { cameraFlight } = await loadModule('src/scroll.js');
+  assert.deepEqual(cameraFlight(1, 2, 0), { position: 1, velocity: 0, done: false });
+  assert.deepEqual(cameraFlight(1, 2, 1), { position: 2, velocity: 0, done: true });
+  for (let frame = 0; frame <= 88; frame++) {
+    const forward = cameraFlight(1, 2, frame / 100);
+    const backward = cameraFlight(2, 1, (88 - frame) / 100);
+    assert.ok(Math.abs(forward.position - backward.position) < 1e-10);
+    assert.ok(Math.abs(forward.velocity + backward.velocity) < 1e-10);
+  }
+});
+
+test('lens visits each story focus and stays continuous across chapter boundaries', async () => {
+  const {scenes,storyPose} = await loadModule('src/story.js');
+  assert.equal(scenes.length,15);
+  scenes.forEach(([label,title,copy,note,x,y],i) => {
+    assert.ok(label && title && copy && note);
+    const at = storyPose(i + 4);
+    assert.equal(at.x,x);
+    assert.equal(at.y,y);
+    for (const offset of [-0.001,0.001]) {
+      const near = storyPose(i + 4 + offset);
+      assert.ok(Math.hypot(near.x-x,near.y-y,near.radius-at.radius)<0.04);
+    }
+  });
+});

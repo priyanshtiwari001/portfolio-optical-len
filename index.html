@@ -45,7 +45,7 @@
     <nav class="glass" aria-label="Sections">
       <button type="button" data-go="0">Index</button>
       <button type="button" data-go="1">Work</button>
-      <button type="button" data-go="2">About</button>
+      <button type="button" data-go="2">Story</button>
       <button type="button" data-go="3">Contact</button>
     </nav>
     <div class="actions">
@@ -70,9 +70,9 @@
       <h1>Priyanshu Tiwari</h1>
       <div id="intro">
         <strong>Senior Full Stack Engineer</strong>
-        <p>4+ years building healthcare and enterprise software with React, TypeScript and Node.js.</p>
+        <p>I’m Priyanshu. I connect devices, data and people through software. Here’s how.</p>
         <div class="links">
-          <button class="primary" type="button" data-go="1">Explore work ↓</button>
+          <button class="primary" type="button" data-go="1">Start the story ↓</button>
           <a href="Priyanshu-Tiwari.pdf" download>Résumé ↓</a>
           <button type="button" data-lab>Behind the Glass ↗</button>
         </div>
@@ -87,42 +87,36 @@
         <p id="subtitle" aria-live="polite"></p>
         <button class="glass cta" id="details" type="button">Try live demo ↗</button>
       </div>
-      <small id="gesture">Drag to rotate · Hold to inspect</small>
+      <small id="gesture">Drag to rotate · Hold to preview</small>
       <button id="bubble" type="button" aria-describedby="gesture" aria-label="Open project details"></button>
     </section>
 
     <section inert id="about">
-      <div>
-        <small>ABOUT ME &nbsp; / &nbsp; NOIDA, INDIA</small>
-        <h2>Full stack <br>engineer<span>.</span></h2>
-        <p>I build software that connects people to devices and data, from biometric kiosks to enterprise dashboards.</p>
-        <a class="glass cta" href="Priyanshu-Tiwari.pdf" target="_blank" rel="noopener noreferrer">Résumé ↗</a>
+      <div class="story-copy">
+        <small class="story-label"></small>
+        <h2 aria-live="polite"></h2>
+        <p class="narration"></p>
+        <div class="note"></div>
+        <button id="role-detail" class="glass" hidden>View role ↗</button>
+        <a id="story-resume" href="Priyanshu-Tiwari.pdf" target="_blank" rel="noopener noreferrer">Résumé ↗</a>
       </div>
-      <div class="skills" aria-label="Explore skills"></div>
-      <div class="timeline">
-        <small>EXPERIENCE &nbsp; / &nbsp; 02 ROLES</small>
-        <div class="rail">
-          <button type="button"><small>DEC 2025 — PRESENT</small><h3>WellWiz Innovation</h3>Senior Software Engineer · View role ↗</button>
-          <button type="button"><small>AUG 2022 — NOV 2025</small><h3>HCLTech</h3>Software Engineer · View role ↗</button>
-          <i></i>
-        </div>
-      </div>
+      <div class="skills" aria-label="Explore skills and projects"></div>
     </section>
 
     <section inert id="contact">
       <div>
-        <small>CONTACT &nbsp; / &nbsp; NOIDA, INDIA</small>
+        <small>WHAT SHOULD WE BUILD TOGETHER?</small>
         <h2><a aria-label="Let’s talk by email" href="mailto:contact.priyanshutiwari@gmail.com">Let’s talk.</a></h2>
         <a href="mailto:contact.priyanshutiwari@gmail.com">contact.priyanshutiwari@gmail.com ↗</a><br>
-        <button id="copy" class="glass cta" type="button">Copy email</button>
-        <a class="glass cta" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/in/priyanshtiwari001/">LinkedIn ↗</a>
+        <div class="glass contact-links"><button class="glass cta" data-panel="enquiry">Discuss a role</button> <button id="copy" class="glass cta" type="button">Copy email</button>
+        <a class="glass cta" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/in/priyanshtiwari001/">LinkedIn ↗</a></div>
       </div>
     </section>
   </main>
 
   <footer>
     <div id="meter">
-      <output>01 / 04</output>
+      <button id="chapters" aria-label="Choose a chapter"><span aria-hidden="true">☰</span> <output>01 / 20</output></button>
       <button hidden class="glass" id="tilt" type="button" aria-pressed="false" aria-label="Use phone tilt for lens movement">Tilt</button>
       <button class="glass" id="motion" type="button" aria-label="Pause lens">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path/></svg>
@@ -152,9 +146,9 @@
     <h2 id="overview-title">Quick view<span>.</span></h2>
     <p>Priyanshu Tiwari · Senior Full Stack Engineer</p>
     <button class="glass cta" id="sound" type="button" aria-pressed="false">Sound off</button>
-    <button class="glass cta" id="open-commands" type="button">Commands &nbsp; ⌘ / Ctrl K</button>
+    <button class="glass cta" id="open-commands" type="button">Search &nbsp; ⌘ / Ctrl K</button>
     <button class="glass cta" type="button" data-lab>Behind the Glass ↗</button>
-    <div id="quick-projects"></div>
+    <button class="glass cta" data-panel="compare">Compare projects</button><div id="quick-projects"></div>
     <details class="personal">
       <summary>Personal projects</summary>
       <div></div>
@@ -165,6 +159,11 @@
     </div>
   </dialog>
 
+  <dialog id="panel" aria-labelledby="panel-heading">
+    <button class="glass dialog-close" aria-label="Close panel">×</button>
+    <h2 id="panel-heading"></h2>
+    <div id="panel-content"></div>
+  </dialog>
   <dialog id="commands" aria-label="Command palette">
     <button class="glass dialog-close close" type="button" aria-label="Close commands">×</button>
     <label for="search">COMMANDS</label>
@@ -196,7 +195,7 @@
       <div><b>3</b> teams supported</div>
     </div>
     <div class="row" id="r-about"><h2>Experience</h2><div id="jobs"></div></div>
-    <div class="row" id="r-work"><h2>Selected work</h2><div><div id="demos"></div><div class="personal"></div></div></div>
+    <div class="row" id="r-work"><div><h2>Selected work</h2><button class="glass cta" data-panel="compare">Compare projects</button></div><div><div id="demos"></div><div class="personal"></div></div></div>
     <div class="row" id="r-skills"><h2>Skills</h2><div id="stack"></div></div>
     <div class="row">
       <h2>Education</h2>
@@ -214,7 +213,7 @@
       <div class="links">
         <a href="mailto:contact.priyanshutiwari@gmail.com">contact.priyanshutiwari@gmail.com ↗</a>
         <a href="https://www.linkedin.com/in/priyanshtiwari001/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-        <span id="github"></span>
+        <button class="primary" data-panel="enquiry">Discuss a role</button><span id="github"></span>
       </div>
     </div>
   </div>

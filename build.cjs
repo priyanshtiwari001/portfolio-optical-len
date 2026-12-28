@@ -10,6 +10,7 @@ const MODULE_ORDER = [
   'src/demos.js',
   'src/optics.js',
   'src/scroll.js',
+  'src/story.js',
   'src/app.js',
 ];
 

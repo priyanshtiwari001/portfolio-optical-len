@@ -21,6 +21,7 @@ export const profileText = 'I build software that connects real devices to the w
 export const jobs = [
   {
     company: 'WellWiz Innovation',
+    impact: 'Health kiosk · 10+ REST endpoints',
     role: 'Senior Software Engineer · Full Stack',
     dates: 'Dec 2025 – Present',
     railDates: 'DEC 2025 — PRESENT',
@@ -34,6 +35,7 @@ export const jobs = [
   },
   {
     company: 'HCLTech',
+    impact: '10+ modules migrated · 30+ shared components',
     role: 'Software Engineer',
     dates: 'Aug 2022 – Nov 2025',
     railDates: 'AUG 2022 — NOV 2025',
@@ -97,5 +99,29 @@ export const personalProjects = [
   {
     name: 'AuthEase',
     description: 'I built a reusable authentication service with Node.js and Express, plus React components for adding sign-in to applications.',
+  },
+];
+
+export const studies = [
+  {
+    problem: 'How can someone compare building heights without losing track of an address?',
+    decision: 'Project a small GeoJSON district onto Canvas. Sorting by depth on each rotation keeps nearer faces in front without a 3D engine.',
+    result: 'All 25 sample addresses are searchable. The selected building stays highlighted as the view rotates.',
+    responsibility: 'Map rendering and address search',
+    stages: ['Generate a five-by-five district of building footprints and heights.', 'Rotate the coordinates around the district center and project them onto the screen.', 'Draw distant buildings first so nearby walls cover them.', 'Highlight the matching address and display its height.'],
+  },
+  {
+    problem: 'A smooth average frame rate can hide individual stalls.',
+    decision: 'Measure the gap between animation callbacks and keep a rolling window. A synthetic spike exercises the alert without blocking the browser.',
+    result: 'The chart shows individual frame intervals and logs threshold crossings. Pause it to inspect an incident.',
+    responsibility: 'Frame sampling, visualization and alerts',
+    stages: ['Measure elapsed time between browser animation callbacks.', 'Keep recent intervals in a bounded window.', 'Compare each interval with the alert threshold.', 'Record slow samples for inspection alongside the chart.'],
+  },
+  {
+    problem: 'How can a visitor explore a code review safely in a browser?',
+    decision: 'Treat the two source files as text. Local checks make review feedback reproducible without executing visitor edits.',
+    result: 'Review lists imports and flags common issues. On a hosted page, compatible tabs can also share edits.',
+    responsibility: 'Editor, source analysis and tab synchronization',
+    stages: ['Select main.js or api.js and edit the sample in memory.', 'Extract import paths from the selected source text.', 'Check for unfinished tasks, logging and unchecked responses.', 'Display findings locally. The example AI note is static.'],
   },
 ];
